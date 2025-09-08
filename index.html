@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>웹툰 만화 포맷 + 오디오</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        .webtoon-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        .webtoon-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        .episode-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+
+        .episode-nav:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .episode-nav:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .prev-episode {
+            left: 20px;
+        }
+
+        .next-episode {
+            right: 20px;
+        }
+
+        .webtoon-title {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .webtoon-episode {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .episode-list {
+            background: #e9ecef;
+            padding: 15px 20px;
+            border-bottom: 1px solid #ddd;
+            text-align: center;
+        }
+
+        .episode-tabs {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .episode-tab {
+            background: white;
+            border: 2px solid #ddd;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .episode-tab.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+
+        .episode-tab:hover:not(.active) {
+            background: #f8f9fa;
+            border-color: #667eea;
+        }
+
+        .panel {
+            width: 100%;
+            margin-bottom: 10px;
+            position: relative;
+            background-color: white;
+            border: 2px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .panel-content {
+            aspect-ratio: 16/9;
+            background: linear-gradient(45deg, #f0f0f0 25%, transparent 25%), 
+                        linear-gradient(-45deg, #f0f0f0 25%, transparent 25%), 
+                        linear-gradient(45deg, transparent 75%, #f0f0f0 75%), 
+                        linear-gradient(-45deg, transparent 75%, #f0f0f0 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 1.5em;
+            text-align: center;
+            position: relative;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .panel-content.has-image {
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        .panel-content.drag-over {
+            border: 3px dashed #667eea;
+            background-color: rgba(102, 126, 234, 0.1);
+            transform: scale(1.02);
+        }
+
+        .panel-placeholder {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px dashed #ccc;
+            transition: all 0.3s ease;
+        }
+
+        .panel-content.has-image .panel-placeholder {
+            display: none;
+        }
+
+        .image-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .panel-content:hover .image-controls {
+            opacity: 1;
+        }
+
+        .image-btn {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            border: none;
+            padding: 5px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 5px;
+        }
+
+        .image-btn:hover {
+            background: rgba(0, 0, 0, 0.9);
+        }
+
+        /* 오디오 컨트롤 스타일 추가 */
+        .audio-controls {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .panel-content:hover .audio-controls {
+            opacity: 1;
+        }
+
+        .audio-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+            white-space: nowrap;
+        }
+
+        .audio-btn:hover {
+            background: #5a6fd8;
+        }
+
+        .audio-btn:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .audio-progress {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .audio-progress-bar {
+            height: 100%;
+            background: #667eea;
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+
+        .audio-time {
+            color: white;
+            font-size: 11px;
+            min-width: 40px;
+            text-align: center;
+        }
+
+        .speech-bubble {
+            position: absolute;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 20px;
+            padding: 15px 20px;
+            max-width: 200px;
+            font-size: 14px;
+            line-height: 1.4;
+            box-shadow: 3px 3px 0px #333;
+            z-index: 10;
+        }
+
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 15px solid white;
+            bottom: -13px;
+            left: 30px;
+        }
+
+        .speech-bubble::before {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-left: 17px solid transparent;
+            border-right: 17px solid transparent;
+            border-top: 17px solid #333;
+            bottom: -15px;
+            left: 28px;
+        }
+
+        .bubble-top-left {
+            top: 20px;
+            left: 20px;
+        }
+
+        .bubble-top-right {
+            top: 20px;
+            right: 20px;
+        }
+
+        .bubble-bottom-left {
+            bottom: 80px;
+            left: 20px;
+        }
+
+        .bubble-bottom-right {
+            bottom: 80px;
+            right: 20px;
+        }
+
+        .panel-tall .panel-content {
+            aspect-ratio: 16/12;
+        }
+
+        .panel-wide .panel-content {
+            aspect-ratio: 16/6;
+        }
+
+        .sound-effect {
+            position: absolute;
+            font-weight: bold;
+            font-size: 24px;
+            color: #ff6b6b;
+            text-shadow: 2px 2px 0px white, -2px -2px 0px white, 2px -2px 0px white, -2px 2px 0px white;
+            z-index: 5;
+            transform: rotate(-15deg);
+        }
+
+        .controls {
+            padding: 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #ddd;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+
+        .control-group input, .control-group textarea, .control-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .control-group textarea {
+            height: 60px;
+            resize: vertical;
+        }
+
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background: #5a6fd8;
+        }
+
+        .btn-danger {
+            background: #ff6b6b;
+        }
+
+        .btn-danger:hover {
+            background: #ff5252;
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-audio {
+            background: #ff6b6b;
+        }
+
+        .btn-audio:hover {
+            background: #ff5252;
+        }
+
+        .status-display {
+            background: #e8f4f8;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-family: monospace;
+            font-size: 12px;
+            border: 1px solid #bee5eb;
+        }
+
+        .global-audio-controls {
+            background: #667eea;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .global-audio-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .global-audio-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .global-audio-btn:disabled {
+            background: rgba(255, 255, 255, 0.1);
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 600px) {
+            .webtoon-container {
+                margin: 0;
+                border-radius: 0;
+            }
+            
+            .panel {
+                margin-bottom: 5px;
+                border-radius: 0;
+            }
+            
+            .speech-bubble {
+                max-width: 150px;
+                font-size: 12px;
+                padding: 10px 15px;
+            }
+            
+            .episode-nav {
+                font-size: 14px;
+                padding: 8px 12px;
+            }
+            
+            .prev-episode {
+                left: 10px;
+            }
+            
+            .next-episode {
+                right: 10px;
+            }
+
+            .audio-controls {
+                padding: 5px;
+                gap: 5px;
+            }
+
+            .audio-btn {
+                padding: 3px 6px;
+                font-size: 10px;
+            }
+
+            .global-audio-controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="webtoon-container">
+        <div class="webtoon-header">
+            <button class="episode-nav prev-episode" id="prevBtn">◀ 이전화</button>
+            <div class="webtoon-title" id="webtoonTitle">내 웹툰 제목</div>
+            <div class="webtoon-episode" id="episodeTitle">1화 - 시작</div>
+            <button class="episode-nav next-episode" id="nextBtn">다음화 ▶</button>
+        </div>
+
+        <!-- 전체 오디오 컨트롤 추가 -->
+        <div class="global-audio-controls">
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <button class="global-audio-btn" id="playAllBtn">🎵 전체 재생</button>
+                <button class="global-audio-btn" id="stopAllBtn">⏹️ 전체 정지</button>
+                <button class="global-audio-btn" id="autoPlayBtn">🔄 자동 재생: OFF</button>
+            </div>
+            <div style="font-size: 14px;">
+                패널: <span id="currentPanelInfo">-</span> / <span id="totalPanelsInfo">-</span>
+            </div>
+        </div>
+
+        <div class="episode-list">
+            <div class="episode-tabs" id="episodeTabs">
+                <div class="episode-tab active">1화 - 시작</div>
+            </div>
+            <button class="btn" id="addEpisodeBtn">➕ 새 에피소드 추가</button>
+        </div>
+
+        <div id="panelsContainer">
+            <!-- Panels will be dynamically generated -->
+        </div>
+
+        <div class="controls">
+            <h3>웹툰 편집 도구</h3>
+            
+            <div class="status-display" id="statusDisplay">
+                현재 상태: 1화 - 시작 (패널 3개)
+            </div>
+            
+            <div class="control-group">
+                <label for="titleInput">웹툰 제목:</label>
+                <input type="text" id="titleInput" value="내 웹툰 제목">
+            </div>
+
+            <div class="control-group">
+                <label for="episodeInput">현재 에피소드 제목:</label>
+                <input type="text" id="episodeInput" value="1화 - 시작">
+            </div>
+
+            <div class="control-group">
+                <label>에피소드 관리:</label>
+                <button class="btn" id="addEpisodeBtn2">➕ 새 에피소드 추가</button>
+                <button class="btn" id="copyEpisodeBtn">📋 현재 화 복사</button>
+                <button class="btn btn-danger" id="deleteEpisodeBtn">🗑️ 현재 화 삭제</button>
+                <button class="btn btn-success" id="testBtn">🧪 테스트</button>
+            </div>
+
+            <div class="control-group">
+                <label>패널 관리:</label>
+                <button class="btn" id="addPanelBtn">새 패널 추가</button>
+                <button class="btn" id="addTallPanelBtn">세로 긴 패널 추가</button>
+                <button class="btn" id="addWidePanelBtn">가로 긴 패널 추가</button>
+            </div>
+
+            <div class="control-group">
+                <label for="dialogueText">대사 내용:</label>
+                <textarea id="dialogueText" placeholder="대사를 입력하세요..."></textarea>
+                <select id="bubblePosition">
+                    <option value="bubble-top-left">왼쪽 위</option>
+                    <option value="bubble-top-right">오른쪽 위</option>
+                    <option value="bubble-bottom-left">왼쪽 아래</option>
+                    <option value="bubble-bottom-right">오른쪽 아래</option>
+                </select>
+                <button class="btn" id="addDialogueBtn">대사 추가</button>
+            </div>
+
+            <div class="control-group">
+                <label for="soundEffectText">효과음:</label>
+                <input type="text" id="soundEffectText" placeholder="쿵!, 쨍!, 우르릉... 등">
+                <button class="btn" id="addSoundBtn">효과음 추가</button>
+            </div>
+
+            <div class="control-group">
+                <label>이미지 관리:</label>
+                <input type="file" id="imageInput" accept="image/*" style="display: none;">
+                <button class="btn" id="selectImageBtn">💾 이미지 파일 선택</button>
+                <p style="font-size: 12px; color: #666; margin-top: 5px;">
+                    💡 사용법: 패널을 선택한 후 이미지 파일을 드래그해서 놓거나, 📁 선택 버튼을 클릭하세요
+                </p>
+            </div>
+
+            <!-- 오디오 관리 섹션 추가 -->
+            <div class="control-group">
+                <label>🎵 오디오 관리:</label>
+                <input type="file" id="audioInput" accept="audio/*" style="display: none;">
+                <button class="btn btn-audio" id="selectAudioBtn">🎵 오디오 파일 선택</button>
+                <button class="btn btn-audio" id="removeAudioBtn" disabled>🗑️ 오디오 삭제</button>
+                <p style="font-size: 12px; color: #666; margin-top: 5px;">
+                    💡 사용법: 패널을 선택한 후 오디오 파일을 업로드하세요 (MP3, WAV, OGG 지원)
+                </p>
+            </div>
+
+            <div class="control-group">
+                <label>선택된 패널:</label>
+                <span id="selectedPanel">패널을 클릭하세요</span>
+                <button class="btn btn-danger" id="deletePanelBtn" disabled>선택한 패널 삭제</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 데이터 구조 개선: 에피소드별 패널 저장 (오디오 정보 추가)
+        let episodes = [
+            {
+                id: 1,
+                title: "1화 - 시작",
+                panelCount: 3,
+                panels: [
+                    {
+                        id: 1,
+                        type: "normal",
+                        image: null,
+                        audio: null,
+                        audioElement: null,
+                        dialogues: [{ text: "", position: "bubble-top-left" }],
+                        soundEffects: []
+                    },
+                    {
+                        id: 2,
+                        type: "tall",
+                        image: null,
+                        audio: null,
+                        audioElement: null,
+                        dialogues: [{ text: "", position: "bubble-bottom-right" }],
+                        soundEffects: [{ text: "쿵!", top: "30%", left: "30%" }]
+                    },
+                    {
+                        id: 3,
+                        type: "wide",
+                        image: null,
+                        audio: null,
+                        audioElement: null,
+                        dialogues: [{ text: "", position: "bubble-top-left" }],
+                        soundEffects: []
+                    }
+                ]
+            }
+        ];
+        let currentEpisodeIndex = 0;
+        let selectedPanel = null;
+        let panelCounter = 3;
+        let autoPlayMode = false;
+        let currentPlayingIndex = -1;
+
+        // 페이지 로드 후 실행
+        window.addEventListener('load', function() {
+            console.log('페이지 로드 완료!');
+            
+            // 초기 패널 렌더링
+            renderPanels();
+            
+            // 이벤트 리스너 설정
+            document.getElementById('testBtn').addEventListener('click', function() {
+                alert('JavaScript가 정상적으로 작동합니다!');
+                console.log('테스트 버튼 클릭됨');
+            });
+
+            document.getElementById('addEpisodeBtn').addEventListener('click', addNewEpisode);
+            document.getElementById('addEpisodeBtn2').addEventListener('click', addNewEpisode);
+
+            document.getElementById('prevBtn').addEventListener('click', function() {
+                if (currentEpisodeIndex > 0) {
+                    stopAllAudio();
+                    currentEpisodeIndex--;
+                    updateEpisodeDisplay();
+                    renderPanels();
+                }
+            });
+
+            document.getElementById('nextBtn').addEventListener('click', function() {
+                if (currentEpisodeIndex < episodes.length - 1) {
+                    stopAllAudio();
+                    currentEpisodeIndex++;
+                    updateEpisodeDisplay();
+                    renderPanels();
+                }
+            });
+
+            document.getElementById('copyEpisodeBtn').addEventListener('click', function() {
+                const newEpisodeNum = episodes.length + 1;
+                const currentEpisode = episodes[currentEpisodeIndex];
+                
+                episodes.push({
+                    id: newEpisodeNum,
+                    title: `${newEpisodeNum}화 - ${currentEpisode.title} (복사본)`,
+                    panelCount: currentEpisode.panelCount,
+                    panels: JSON.parse(JSON.stringify(currentEpisode.panels)) // Deep copy
+                });
+                
+                updateEpisodeTabs();
+                updateNavigationButtons();
+                alert(`${newEpisodeNum}화가 복사되었습니다!`);
+            });
+
+            document.getElementById('deleteEpisodeBtn').addEventListener('click', function() {
+                if (episodes.length <= 1) {
+                    alert('마지막 에피소드는 삭제할 수 없습니다!');
+                    return;
+                }
+                
+                if (confirm(`정말 "${episodes[currentEpisodeIndex].title}"을(를) 삭제하시겠습니까?`)) {
+                    stopAllAudio();
+                    episodes.splice(currentEpisodeIndex, 1);
+                    if (currentEpisodeIndex >= episodes.length) {
+                        currentEpisodeIndex = episodes.length - 1;
+                    }
+                    updateEpisodeDisplay();
+                    updateEpisodeTabs();
+                    updateNavigationButtons();
+                    renderPanels();
+                    alert('에피소드가 삭제되었습니다!');
+                }
+            });
+
+            // 전체 오디오 컨트롤 이벤트
+            document.getElementById('playAllBtn').addEventListener('click', playAllAudio);
+            document.getElementById('stopAllBtn').addEventListener('click', stopAllAudio);
+            document.getElementById('autoPlayBtn').addEventListener('click', toggleAutoPlay);
+
+            document.getElementById('addPanelBtn').addEventListener('click', () => addNewPanel('normal'));
+            document.getElementById('addTallPanelBtn').addEventListener('click', () => addNewPanel('tall'));
+            document.getElementById('addWidePanelBtn').addEventListener('click', () => addNewPanel('wide'));
+
+            document.getElementById('titleInput').addEventListener('input', function() {
+                document.getElementById('webtoonTitle').textContent = this.value;
+            });
+
+            document.getElementById('episodeInput').addEventListener('input', function() {
+                episodes[currentEpisodeIndex].title = this.value;
+                document.getElementById('episodeTitle').textContent = this.value;
+                updateEpisodeTabs();
+            });
+
+            document.getElementById('addDialogueBtn').addEventListener('click', function() {
+                if (!selectedPanel) {
+                    alert('먼저 패널을 선택해주세요!');
+                    return;
+                }
+
+                const dialogueText = document.getElementById('dialogueText').value.trim();
+                if (!dialogueText) {
+                    alert('대사 내용을 입력해주세요!');
+                    return;
+                }
+
+                const bubblePosition = document.getElementById('bubblePosition').value;
+                const panelId = selectedPanel.getAttribute('data-panel-id');
+                const panelData = episodes[currentEpisodeIndex].panels.find(p => p.id == panelId);
+                
+                panelData.dialogues.push({ text: dialogueText, position: bubblePosition });
+                
+                const speechBubble = document.createElement('div');
+                speechBubble.className = `speech-bubble ${bubblePosition}`;
+                speechBubble.textContent = dialogueText;
+                selectedPanel.querySelector('.panel-content').appendChild(speechBubble);
+                
+                document.getElementById('dialogueText').value = '';
+                alert('대사가 추가되었습니다!');
+            });
+
+            document.getElementById('addSoundBtn').addEventListener('click', function() {
+                if (!selectedPanel) {
+                    alert('먼저 패널을 선택해주세요!');
+                    return;
+                }
+
+                const soundText = document.getElementById('soundEffectText').value.trim();
+                if (!soundText) {
+                    alert('효과음을 입력해주세요!');
+                    return;
+                }
+
+                const panelId = selectedPanel.getAttribute('data-panel-id');
+                const panelData = episodes[currentEpisodeIndex].panels.find(p => p.id == panelId);
+                
+                const top = Math.random() * 50 + 25 + '%';
+                const left = Math.random() * 50 + 25 + '%';
+                panelData.soundEffects.push({ text: soundText, top, left });
+                
+                const soundEffect = document.createElement('div');
+                soundEffect.className = 'sound-effect';
+                soundEffect.style.top = top;
+                soundEffect.style.left = left;
+                soundEffect.textContent = soundText;
+                selectedPanel.querySelector('.panel-content').appendChild(soundEffect);
+                
+                document.getElementById('soundEffectText').value = '';
+                alert('효과음이 추가되었습니다!');
+            });
+
+            document.getElementById('selectImageBtn').addEventListener('click', function() {
+                if (!selectedPanel) {
+                    alert('먼저 패널을 선택해주세요!');
+                    return;
+                }
+                document.getElementById('imageInput').click();
+            });
+
+            document.getElementById('imageInput').addEventListener('change', function(e) {
+                if (e.target.files.length > 0 && selectedPanel) {
+                    handleImageFile(e.target.files[0], selectedPanel);
+                    e.target.value = '';
+                }
+            });
+
+            // 오디오 관련 이벤트 리스너 추가
+            document.getElementById('selectAudioBtn').addEventListener('click', function() {
+                if (!selectedPanel) {
+                    alert('먼저 패널을 선택해주세요!');
+                    return;
+                }
+                document.getElementById('audioInput').click();
+            });
+
+            document.getElementById('audioInput').addEventListener('change', function(e) {
+                if (e.target.files.length > 0 && selectedPanel) {
+                    handleAudioFile(e.target.files[0], selectedPanel);
+                    e.target.value = '';
+                }
+            });
+
+            document.getElementById('removeAudioBtn').addEventListener('click', function() {
+                if (!selectedPanel) {
+                    alert('먼저 패널을 선택해주세요!');
+                    return;
+                }
+                removeAudioFromPanel(selectedPanel);
+            });
+
+            document.getElementById('deletePanelBtn').addEventListener('click', function() {
+                if (!selectedPanel) {
+                    alert('삭제할 패널을 선택해주세요!');
+                    return;
+                }
+
+                if (confirm('정말 이 패널을 삭제하시겠습니까?')) {
+                    const panelId = selectedPanel.getAttribute('data-panel-id');
+                    episodes[currentEpisodeIndex].panels = episodes[currentEpisodeIndex].panels.filter(p => p.id != panelId);
+                    episodes[currentEpisodeIndex].panelCount--;
+                    selectedPanel.remove();
+                    selectedPanel = null;
+                    document.getElementById('selectedPanel').textContent = '패널을 클릭하세요';
+                    document.getElementById('deletePanelBtn').disabled = true;
+                    document.getElementById('removeAudioBtn').disabled = true;
+                    updateStatus();
+                    alert('패널이 삭제되었습니다!');
+                }
+            });
+
+            updateNavigationButtons();
+            updateEpisodeTabs();
+            updateStatus();
+            updateGlobalAudioInfo();
+        });
+
+        // 오디오 파일 처리 함수
+        function handleAudioFile(file, targetPanel) {
+            if (!file || !file.type.startsWith('audio/')) {
+                alert('올바른 오디오 파일을 선택해주세요! (MP3, WAV, OGG 등)');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) { // 10MB 제한
+                alert('오디오 파일은 10MB 이하여야 합니다!');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const panelId = targetPanel.getAttribute('data-panel-id');
+                const panelData = episodes[currentEpisodeIndex].panels.find(p => p.id == panelId);
+                
+                // 기존 오디오 엘리먼트 제거
+                if (panelData.audioElement) {
+                    panelData.audioElement.pause();
+                    panelData.audioElement = null;
+                }
+                
+                // 새 오디오 데이터 저장
+                panelData.audio = {
+                    data: event.target.result,
+                    name: file.name
+                };
+                
+                // 오디오 엘리먼트 생성
+                const audio = new Audio(event.target.result);
+                panelData.audioElement = audio;
+                
+                // 오디오 컨트롤 업데이트
+                updateAudioControls(targetPanel, panelData);
+                
+                alert(`오디오 파일 "${file.name}"이 성공적으로 추가되었습니다!`);
+                updateGlobalAudioInfo();
+                updateStatus();
+            };
+            reader.onerror = function() {
+                alert('오디오 파일을 읽는 중 오류가 발생했습니다!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 패널에서 오디오 제거
+        function removeAudioFromPanel(targetPanel) {
+            const panelId = targetPanel.getAttribute('data-panel-id');
+            const panelData = episodes[currentEpisodeIndex].panels.find(p => p.id == panelId);
+            
+            if (panelData.audioElement) {
+                panelData.audioElement.pause();
+                panelData.audioElement = null;
+            }
+            
+            panelData.audio = null;
+            updateAudioControls(targetPanel, panelData);
+            alert('오디오가 제거되었습니다!');
+            updateGlobalAudioInfo();
+            updateStatus();
+        }
+
+        // 오디오 컨트롤 업데이트
+        function updateAudioControls(panel, panelData) {
+            const audioControls = panel.querySelector('.audio-controls');
+            const playBtn = audioControls.querySelector('.play-btn');
+            const pauseBtn = audioControls.querySelector('.pause-btn');
+            const progressBar = audioControls.querySelector('.audio-progress-bar');
+            const timeDisplay = audioControls.querySelector('.audio-time');
+            
+            if (panelData.audio && panelData.audioElement) {
+                playBtn.disabled = false;
+                pauseBtn.disabled = false;
+                
+                // 오디오 이벤트 리스너 설정
+                const audio = panelData.audioElement;
+                
+                // 기존 이벤트 리스너 제거 후 새로 추가
+                audio.removeEventListener('timeupdate', audio.timeUpdateHandler);
+                audio.removeEventListener('ended', audio.endedHandler);
+                
+                audio.timeUpdateHandler = function() {
+                    if (audio.duration) {
+                        const progress = (audio.currentTime / audio.duration) * 100;
+                        progressBar.style.width = progress + '%';
+                        timeDisplay.textContent = formatTime(audio.currentTime) + '/' + formatTime(audio.duration);
+                    }
+                };
+                
+                audio.endedHandler = function() {
+                    progressBar.style.width = '0%';
+                    if (autoPlayMode) {
+                        playNextAudio();
+                    }
+                };
+                
+                audio.addEventListener('timeupdate', audio.timeUpdateHandler);
+                audio.addEventListener('ended', audio.endedHandler);
+                
+                timeDisplay.textContent = '0:00/0:00';
+            } else {
+                playBtn.disabled = true;
+                pauseBtn.disabled = true;
+                progressBar.style.width = '0%';
+                timeDisplay.textContent = 'No Audio';
+            }
+        }
+
+        // 시간 포맷팅 함수
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return mins + ':' + (secs < 10 ? '0' : '') + secs;
+        }
+
+        // 전체 오디오 재생
+        function playAllAudio() {
+            stopAllAudio();
+            currentPlayingIndex = 0;
+            playAudioAtIndex(currentPlayingIndex);
+            updateGlobalAudioInfo();
+        }
+
+        // 전체 오디오 정지
+        function stopAllAudio() {
+            episodes[currentEpisodeIndex].panels.forEach(panelData => {
+                if (panelData.audioElement) {
+                    panelData.audioElement.pause();
+                    panelData.audioElement.currentTime = 0;
+                }
+            });
+            currentPlayingIndex = -1;
+            updateGlobalAudioInfo();
+        }
+
+        // 다음 오디오 재생
+        function playNextAudio() {
+            if (currentPlayingIndex < episodes[currentEpisodeIndex].panels.length - 1) {
+                currentPlayingIndex++;
+                playAudioAtIndex(currentPlayingIndex);
+                updateGlobalAudioInfo();
+            } else {
+                currentPlayingIndex = -1;
+                updateGlobalAudioInfo();
+            }
+        }
+
+        // 특정 인덱스의 오디오 재생
+        function playAudioAtIndex(index) {
+            const panelData = episodes[currentEpisodeIndex].panels[index];
+            if (panelData && panelData.audioElement) {
+                panelData.audioElement.currentTime = 0;
+                panelData.audioElement.play();
+            } else if (autoPlayMode) {
+                // 오디오가 없으면 다음으로 넘어감
+                playNextAudio();
+            }
+        }
+
+        // 자동 재생 모드 토글
+        function toggleAutoPlay() {
+            autoPlayMode = !autoPlayMode;
+            const btn = document.getElementById('autoPlayBtn');
+            btn.textContent = '🔄 자동 재생: ' + (autoPlayMode ? 'ON' : 'OFF');
+        }
+
+        // 전체 오디오 정보 업데이트
+        function updateGlobalAudioInfo() {
+            const currentInfo = document.getElementById('currentPanelInfo');
+            const totalInfo = document.getElementById('totalPanelsInfo');
+            
+            const totalPanels = episodes[currentEpisodeIndex].panels.length;
+            totalInfo.textContent = totalPanels;
+            
+            if (currentPlayingIndex >= 0) {
+                currentInfo.textContent = currentPlayingIndex + 1;
+            } else {
+                currentInfo.textContent = '-';
+            }
+        }
+
+        function handleImageFile(file, targetPanel) {
+            if (!file || !file.type.startsWith('image/')) {
+                alert('올바른 이미지 파일을 선택해주세요!');
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) { // 5MB 제한
+                alert('이미지 파일은 5MB 이하여야 합니다!');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const panelContent = targetPanel.querySelector('.panel-content');
+                panelContent.style.backgroundImage = `url(${event.target.result})`;
+                panelContent.classList.add('has-image');
+                
+                const panelId = targetPanel.getAttribute('data-panel-id');
+                const panelData = episodes[currentEpisodeIndex].panels.find(p => p.id == panelId);
+                panelData.image = event.target.result;
+                
+                console.log('이미지가 성공적으로 추가되었습니다!');
+            };
+            reader.onerror = function() {
+                alert('이미지 파일을 읽는 중 오류가 발생했습니다!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function setupDragAndDrop(panelContent) {
+            panelContent.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                this.classList.add('drag-over');
+            });
+
+            panelContent.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                this.classList.remove('drag-over');
+            });
+
+            panelContent.addEventListener('drop', function(e) {
+                e.preventDefault();
+                this.classList.remove('drag-over');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0 && files[0].type.startsWith('image/')) {
+                    const panel = this.closest('.panel');
+                    handleImageFile(files[0], panel);
+                } else {
+                    alert('이미지 파일만 드래그해서 놓을 수 있습니다!');
+                }
+            });
+        }
+
+        function setupImageButtons(panel) {
+            const selectBtn = panel.querySelector('.select-btn');
+            const deleteBtn = panel.querySelector('.delete-btn');
+            
+            selectBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const tempInput = document.createElement('input');
+                tempInput.type = 'file';
+                tempInput.accept = 'image/*';
+                tempInput.style.display = 'none';
+                
+                tempInput.addEventListener('change', function() {
+                    if (this.files.length > 0) {
+                        handleImageFile(this.files[0], panel);
+                    }
+                });
+                
+                document.body.appendChild(tempInput);
+                tempInput.click();
+                document.body.removeChild(tempInput);
+            });
+
+            deleteBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const panelContent = panel.querySelector('.panel-content');
+                panelContent.style.backgroundImage = '';
+                panelContent.classList.remove('has-image');
+                
+                const panelId = panel.getAttribute('data-panel-id');
+                const panelData = episodes[currentEpisodeIndex].panels.find(p => p.id == panelId);
+                panelData.image = null;
+                
+                console.log('이미지가 삭제되었습니다!');
+            });
+        }
+
+        function setupAudioButtons(panel, panelData) {
+            const playBtn = panel.querySelector('.play-btn');
+            const pauseBtn = panel.querySelector('.pause-btn');
+            
+            playBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (panelData.audioElement) {
+                    // 다른 오디오 정지
+                    stopAllAudio();
+                    
+                    // 현재 오디오 재생
+                    panelData.audioElement.currentTime = 0;
+                    panelData.audioElement.play();
+                    
+                    // 현재 재생 인덱스 업데이트
+                    currentPlayingIndex = episodes[currentEpisodeIndex].panels.findIndex(p => p.id === panelData.id);
+                    updateGlobalAudioInfo();
+                }
+            });
+
+            pauseBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                if (panelData.audioElement) {
+                    panelData.audioElement.pause();
+                    currentPlayingIndex = -1;
+                    updateGlobalAudioInfo();
+                }
+            });
+        }
+
+        function addNewEpisode() {
+            const newEpisodeNum = episodes.length + 1;
+            
+            episodes.push({
+                id: newEpisodeNum,
+                title: `${newEpisodeNum}화 - 새 에피소드`,
+                panelCount: 1,
+                panels: [{
+                    id: ++panelCounter,
+                    type: "normal",
+                    image: null,
+                    audio: null,
+                    audioElement: null,
+                    dialogues: [],
+                    soundEffects: []
+                }]
+            });
+            
+            currentEpisodeIndex = episodes.length - 1;
+            updateEpisodeDisplay();
+            updateEpisodeTabs();
+            updateNavigationButtons();
+            renderPanels();
+            alert(`${newEpisodeNum}화가 추가되었습니다!`);
+        }
+
+        function addNewPanel(type) {
+            panelCounter++;
+            const newPanel = {
+                id: panelCounter,
+                type: type,
+                image: null,
+                audio: null,
+                audioElement: null,
+                dialogues: [],
+                soundEffects: []
+            };
+            episodes[currentEpisodeIndex].panels.push(newPanel);
+            episodes[currentEpisodeIndex].panelCount++;
+            renderPanels();
+            updateStatus();
+            updateGlobalAudioInfo();
+            alert(`${type} 패널이 추가되었습니다!`);
+        }
+
+        function renderPanels() {
+            const container = document.getElementById('panelsContainer');
+            container.innerHTML = '';
+            selectedPanel = null;
+            document.getElementById('selectedPanel').textContent = '패널을 클릭하세요';
+            document.getElementById('deletePanelBtn').disabled = true;
+            document.getElementById('removeAudioBtn').disabled = true;
+
+            episodes[currentEpisodeIndex].panels.forEach(panelData => {
+                const panel = document.createElement('div');
+                panel.className = `panel ${panelData.type === 'tall' ? 'panel-tall' : panelData.type === 'wide' ? 'panel-wide' : ''}`;
+                panel.setAttribute('data-panel-id', panelData.id);
+                
+                panel.innerHTML = `
+                    <div class="panel-content ${panelData.image ? 'has-image' : ''}" 
+                         style="${panelData.image ? `background-image: url(${panelData.image});` : ''}">
+                        <div class="panel-placeholder">
+                            <span>📷 패널 ${panelData.id} - 이미지를 추가하세요</span>
+                        </div>
+                        <div class="image-controls">
+                            <button class="image-btn select-btn">📁 선택</button>
+                            <button class="image-btn delete-btn">🗑️ 삭제</button>
+                        </div>
+                        <div class="audio-controls">
+                            <button class="audio-btn play-btn" ${!panelData.audio ? 'disabled' : ''}>▶️</button>
+                            <button class="audio-btn pause-btn" ${!panelData.audio ? 'disabled' : ''}>⏸️</button>
+                            <div class="audio-progress">
+                                <div class="audio-progress-bar"></div>
+                            </div>
+                            <div class="audio-time">${panelData.audio ? '0:00/0:00' : 'No Audio'}</div>
+                        </div>
+                    </div>
+                `;
+                
+                // 오디오 엘리먼트 복원
+                if (panelData.audio) {
+                    panelData.audioElement = new Audio(panelData.audio.data);
+                }
+                
+                panelData.dialogues.forEach(dialogue => {
+                    const speechBubble = document.createElement('div');
+                    speechBubble.className = `speech-bubble ${dialogue.position}`;
+                    speechBubble.textContent = dialogue.text;
+                    panel.querySelector('.panel-content').appendChild(speechBubble);
+                });
+                
+                panelData.soundEffects.forEach(sound => {
+                    const soundEffect = document.createElement('div');
+                    soundEffect.className = 'sound-effect';
+                    soundEffect.style.top = sound.top;
+                    soundEffect.style.left = sound.left;
+                    soundEffect.textContent = sound.text;
+                    panel.querySelector('.panel-content').appendChild(soundEffect);
+                });
+                
+                container.appendChild(panel);
+                
+                const panelContent = panel.querySelector('.panel-content');
+                panelContent.addEventListener('click', function(e) {
+                    if (!e.target.classList.contains('image-btn') && !e.target.classList.contains('audio-btn')) {
+                        selectPanel(panel);
+                    }
+                });
+                
+                setupDragAndDrop(panelContent);
+                setupImageButtons(panel);
+                setupAudioButtons(panel, panelData);
+                updateAudioControls(panel, panelData);
+            });
+            
+            updateGlobalAudioInfo();
+        }
+
+        function selectPanel(panel) {
+            document.querySelectorAll('.panel').forEach(p => p.style.outline = '');
+            selectedPanel = panel;
+            panel.style.outline = '3px solid #667eea';
+            const panelId = panel.getAttribute('data-panel-id');
+            const panelData = episodes[currentEpisodeIndex].panels.find(p => p.id == panelId);
+            
+            document.getElementById('selectedPanel').textContent = `패널 ${panelId}`;
+            document.getElementById('deletePanelBtn').disabled = false;
+            document.getElementById('removeAudioBtn').disabled = !panelData.audio;
+        }
+
+        function updateEpisodeDisplay() {
+            const currentEpisode = episodes[currentEpisodeIndex];
+            document.getElementById('episodeTitle').textContent = currentEpisode.title;
+            document.getElementById('episodeInput').value = currentEpisode.title;
+            updateStatus();
+        }
+
+        function updateEpisodeTabs() {
+            const tabsContainer = document.getElementById('episodeTabs');
+            tabsContainer.innerHTML = '';
+            
+            episodes.forEach((episode, index) => {
+                const tab = document.createElement('div');
+                tab.className = `episode-tab ${index === currentEpisodeIndex ? 'active' : ''}`;
+                tab.textContent = episode.title;
+                tab.addEventListener('click', function() {
+                    stopAllAudio();
+                    currentEpisodeIndex = index;
+                    updateEpisodeDisplay();
+                    updateEpisodeTabs();
+                    updateNavigationButtons();
+                    renderPanels();
+                });
+                tabsContainer.appendChild(tab);
+            });
+        }
+
+        function updateNavigationButtons() {
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            prevBtn.disabled = currentEpisodeIndex === 0;
+            nextBtn.disabled = currentEpisodeIndex === episodes.length - 1;
+        }
+
+        function updateStatus() {
+            const currentEpisode = episodes[currentEpisodeIndex];
+            const audioCount = currentEpisode.panels.filter(p => p.audio).length;
+            document.getElementById('statusDisplay').textContent = 
+                `현재 상태: ${currentEpisode.title} (패널 ${currentEpisode.panelCount}개, 오디오 ${audioCount}개)`;
+        }
+    </script>
+</body>
+</html>
